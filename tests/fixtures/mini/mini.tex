@@ -1,0 +1,36 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm,amssymb}
+\input{mini_macros}
+\newtheorem{theorem}{Theorem}[section]
+\begin{document}
+\title{Mini}\author{Test}\maketitle
+
+\section{Framework}\label{sec:fw}
+
+Paragraph one states that the bridge $\xib_t$ starts at a point and that its representation holds almost surely.
+
+Paragraph two recalls the driver and its transition densities, which exist for every positive time.
+
+\begin{theorem}\label{thm:main}
+The bridge $\xib_t$ is a semimartingale on $[0,T)$.
+\end{theorem}
+
+Paragraph three uses Theorem~\ref{thm:main} to write the dynamics.
+\begin{align}
+    \xib_t &= x + \int_0^t a_s \, \mathrm{d}s + M_t, \label{eq:one} \\
+    a_s &= \frac{y - \xib_s}{T-s}.
+\end{align}
+
+\newpage
+
+Paragraph four continues on the second page and refers to \eqref{eq:one}.
+
+Paragraph five is redundant and repeats what paragraph four already said.
+
+Paragraph six closes the section. The bridge is random-bridge like.
+
+\section{Next}\label{sec:next}
+
+Paragraph seven is outside the scope. The bridge is random-bridge like.
+
+\end{document}

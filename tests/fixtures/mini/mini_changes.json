@@ -1,0 +1,57 @@
+[
+  {
+    "id": "A1",
+    "kind": "fix",
+    "where": "Paragraph one",
+    "why": "'Almost surely' is vague here; the statement is $\\P$-a.s. along paths.",
+    "edits": [
+      {
+        "old": "its representation holds almost surely.",
+        "new": "its representation holds pathwise."
+      }
+    ]
+  },
+  {
+    "id": "A2",
+    "kind": "clarity",
+    "where": "Second row of the display",
+    "why": "The drift uses the conditional expectation $\\E[Y \\mid \\xib_s]$.",
+    "edits": [
+      {
+        "old": "a_s &= \\frac{y - \\xib_s}{T-s}.",
+        "new": "a_s &= \\frac{\\mathbb{E}[Y \\mid \\xib_s] - \\xib_s}{T-s}."
+      }
+    ]
+  },
+  {
+    "id": "A3",
+    "kind": "clarity",
+    "where": "Paragraph five",
+    "why": "Redundant with paragraph four, as in the L\\'evy case of Schr\\\"odinger.",
+    "edits": [
+      {
+        "old": "Paragraph five is redundant and repeats what paragraph four already said.\n\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "id": "A4",
+    "kind": "fix",
+    "where": "Notation, two places",
+    "why": "Uniform wording.",
+    "edits": [
+      {
+        "old": "(?<!semi)pathwise",
+        "new": "path-by-path",
+        "count": 1,
+        "regex": true
+      },
+      {
+        "old": "random-bridge like",
+        "new": "bridge-like",
+        "count": 1
+      }
+    ]
+  }
+]

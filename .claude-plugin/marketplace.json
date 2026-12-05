@@ -1,0 +1,11 @@
+{
+  "name": "redline",
+  "owner": { "name": "Osian Shelley" },
+  "plugins": [
+    {
+      "name": "redline",
+      "source": "./",
+      "description": "Review Claude's proposed edits to a LaTeX paper inside the typeset PDF."
+    }
+  ]
+}

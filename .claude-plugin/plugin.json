@@ -1,0 +1,8 @@
+{
+  "name": "redline",
+  "version": "0.1.0",
+  "description": "Review Claude's proposed edits to a LaTeX paper inside the typeset PDF: approve, reject and comment on each change, and have Claude answer in place.",
+  "author": { "name": "Osian Shelley" },
+  "license": "MIT",
+  "keywords": ["latex", "review", "pdf", "writing", "redline"]
+}
