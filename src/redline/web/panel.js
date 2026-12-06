@@ -63,6 +63,16 @@ export class Panel {
       e.stopPropagation();
       if (this.handlers.onRef) this.handlers.onRef(link.dataset.label);
     });
+    // Resting on a reference to an equation shows the equation.
+    this.list.addEventListener("mouseover", (e) => {
+      const link = e.target.closest && e.target.closest("a.ref");
+      if (link && this.handlers.onRefHover) this.handlers.onRefHover(link.dataset.label, link.getBoundingClientRect());
+    });
+    this.list.addEventListener("mouseout", (e) => {
+      const link = e.target.closest && e.target.closest("a.ref");
+      if (link && !(e.relatedTarget && link.contains(e.relatedTarget)) && this.handlers.onRefLeave) this.handlers.onRefLeave();
+    });
+    this.list.addEventListener("scroll", () => this.handlers.onRefLeave && this.handlers.onRefLeave(), { passive: true });
     parent.append(this.el);
   }
 
@@ -122,7 +132,7 @@ export class Panel {
       const toggle = away ? el("a", { class: "muted small show-resolved", "data-testid": "show-resolved", onclick: () => { this.showResolved = !this.showResolved; redraw(); this.handlers.onPassagesChanged && this.handlers.onPassagesChanged(); } },
         this.showResolved ? "Hide resolved conversations" : `Show ${away} resolved conversation${away === 1 ? "" : "s"}`) : null;
       this.list.replaceChildren(...(listed.length ? listed.map((t) => this._passageItem(t))
-        : [el("p", { class: "muted empty", "data-testid": "comments-empty", text: "Select any text in the document to comment on it or ask about it." })]), toggle);
+        : [el("p", { class: "muted empty", "data-testid": "comments-empty", text: "Select any text in the document to comment on it or ask about it." })]), ...(toggle ? [toggle] : []));
     } else {
       const inKind = changes.filter((c) => this.kind === "all" || c.kind === this.kind);
       const count = (name) => inKind.filter((c) => name === "all" || shownStatus(c) === name).length;

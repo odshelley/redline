@@ -1,6 +1,7 @@
 """HTTP API and static files. The server is the only writer of review state."""
 from __future__ import annotations
 
+import functools
 import json
 import queue
 from contextlib import asynccontextmanager
@@ -12,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import appconfig, latex, macros, passages, projects, store as store_mod
+from . import appconfig, equations, latex, macros, passages, projects, store as store_mod
 from .store import ReviewStore
 from .regions import merge_boxes
 from .store import read_text
@@ -108,6 +109,13 @@ def event_stream(service: Service, heartbeat: float = 15.0) -> Iterator[str]:
             yield f"data: {json.dumps(event)}\n\n"
     finally:
         service.unsubscribe(q)
+
+
+@functools.lru_cache(maxsize=512)
+def _equation_box(pdf: str, tex: str, mtime_ns: int, size: int, label: str) -> dict | None:
+    """Cached per build: the PDF's time and size are part of the key."""
+    box = equations.equation_box(Path(pdf), Path(tex), label)
+    return box.to_dict() if box else None
 
 
 def create_app(service: Service, on_shutdown=None) -> FastAPI:
@@ -278,6 +286,23 @@ def create_app(service: Service, on_shutdown=None) -> FastAPI:
         # The .aux gives the printed page number, which is not the PDF page when the
         # front matter is numbered separately. Where the label is typeset is the truth.
         return {"page": box["page"] if box else known["page"], "number": known["number"], "box": box}
+
+    @app.get("/api/reviews/{key}/anchors")
+    def anchors(key: str, view: str = "changes"):
+        """``{hyperref anchor: label}``, to trace a link in the PDF back to its label."""
+        pdf, tex = _view_files(key, view)
+        return equations.anchors(pdf.with_suffix(".aux"))
+
+    @app.get("/api/reviews/{key}/equations/{label:path}")
+    def equation(key: str, label: str, view: str = "changes"):
+        """Where the display holding ``label`` is typeset, for the preview shown on hover."""
+        pdf, tex = _view_files(key, view)
+        stat = pdf.stat()
+        box = _equation_box(str(pdf), str(tex), stat.st_mtime_ns, stat.st_size, label)
+        if box is None:
+            raise HTTPException(404, f"{label} is not a displayed equation")
+        known = latex.labels(pdf.with_suffix(".aux")).get(label) or {}
+        return {"box": box, "number": known.get("number")}
 
     @app.get("/api/projects")
     def list_projects():

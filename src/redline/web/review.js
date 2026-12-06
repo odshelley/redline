@@ -3,6 +3,7 @@ import { api, el, onEvent } from "./api.js";
 import { openApplyDialog } from "./applydialog.js";
 import { Panel, shownStatus } from "./panel.js";
 import { PdfView } from "./pdfview.js";
+import { EquationPreview } from "./eqpreview.js";
 
 const VIEWS = [["original", "Original"], ["changes", "Changes"], ["proposed", "Proposed"]];
 
@@ -27,7 +28,75 @@ export function renderReview(root, key) {
   const banners = el("div", { class: "banners" });
   const stack = el("div", { class: "pdfstack" });
   const main = el("div", { class: "main" }, stack);
+  // The panel's width is the user's: dragged on the strip beside it, kept between visits.
+  const PANEL_DEFAULT = 420, PANEL_MIN = 300, DOC_MIN = 360, PANEL_KEY = "redline:panel-width";
+  const gutter = el("div", { class: "gutter", "data-testid": "panel-gutter", title: "Drag to resize the panel. Double-click to reset." });
+  const setPanelWidth = (w) => {
+    const max = Math.max(PANEL_MIN, (main.clientWidth || window.innerWidth) - DOC_MIN - 6);
+    const width = Math.round(Math.min(max, Math.max(PANEL_MIN, w)));
+    main.style.setProperty("--panel-width", `${width}px`);
+    return width;
+  };
+  setPanelWidth(Number(localStorage.getItem(PANEL_KEY)) || PANEL_DEFAULT);
+  // While dragging, a transparent shield covers the window and carries the resize cursor, so
+  // nothing on the page has its cursor changed. Every way a drag can end removes the shield,
+  // including a release that was never delivered (the next move arrives with no button down).
+  let dragging = null;
+  const endDrag = (x) => {
+    if (!dragging) return;
+    const { shield, right, moved } = dragging;
+    dragging = null;
+    window.removeEventListener("pointermove", onDragMove, true);
+    window.removeEventListener("pointerup", onDragUp, true);
+    window.removeEventListener("pointercancel", onDragCancel, true);
+    window.removeEventListener("blur", onDragCancel);
+    if (shield) shield.remove();
+    gutter.classList.remove("dragging");
+    if (!moved) return; // a click or a double-click, not a drag: nothing changes
+    if (typeof x === "number") setPanelWidth(right - x);
+    localStorage.setItem(PANEL_KEY, String(parseInt(main.style.getPropertyValue("--panel-width"), 10) || PANEL_DEFAULT));
+    onResize();
+  };
+  function onDragMove(ev) {
+    if (!dragging) return;
+    if (ev.buttons === 0) { endDrag(); return; }
+    // The shield only goes up once the pointer has really moved, so a double-click still
+    // lands on the strip and resets it.
+    if (!dragging.moved) {
+      if (Math.abs(ev.clientX - dragging.startX) < 3) return;
+      dragging.moved = true;
+      dragging.shield = el("div", { class: "drag-shield", "data-testid": "drag-shield" });
+      document.body.append(dragging.shield);
+      gutter.classList.add("dragging");
+    }
+    setPanelWidth(dragging.right - ev.clientX);
+  }
+  function onDragUp(ev) { endDrag(ev.clientX); }
+  function onDragCancel() { endDrag(); }
+  gutter.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    endDrag();
+    dragging = { shield: null, moved: false, startX: e.clientX, right: main.getBoundingClientRect().right };
+    window.addEventListener("pointermove", onDragMove, true);
+    window.addEventListener("pointerup", onDragUp, true);
+    window.addEventListener("pointercancel", onDragCancel, true);
+    window.addEventListener("blur", onDragCancel);
+  });
+  gutter.addEventListener("dblclick", () => {
+    localStorage.removeItem(PANEL_KEY);
+    setPanelWidth(PANEL_DEFAULT);
+    onResize();
+  });
+
+  const preview = new EquationPreview();
+  preview.context = () => {
+    const pv = views[state.view];
+    return pv && pv.doc ? { key, view: state.view, build: pv.url, doc: pv.doc } : null;
+  };
   const panel = new Panel(main, {
+    onRefHover: (label, rect) => preview.hover(label, rect),
+    onRefLeave: () => preview.leave(),
     onSelect: (id) => select(id, { pdf: true }),
     onDecide: decide,
     onComment: (id, text, note) => send(() => api.comment(key, id, text, note), note ? `Your note on ${id}` : `Your comment on ${id}`),
@@ -46,6 +115,7 @@ export function renderReview(root, key) {
       } catch (_) { /* the label is not in this view */ }
     },
   }, key);
+  main.insertBefore(gutter, panel.el);
 
   // Send something the user typed. If it does not arrive, say so and keep the text where it was.
   async function send(request, what) {
@@ -71,6 +141,8 @@ export function renderReview(root, key) {
       views[name].onRegionClick = (id) => select(id, { panel: true });
       views[name].onPassageClick = (id) => selectPassage(id, {});
       views[name].macros = state.macros;
+      views[name].onLinkHover = (label, rect) => preview.hover(label, rect);
+      views[name].onLinkLeave = () => preview.leave();
       views[name].onComment = (passage, text, note) => send(() => api.commentPassage(key, passage, text, note).then((t) => { state.selectedPassage = t.id; panel.tab = "comments"; panel.selectedPassage = t.id; }), "Your comment");
       views[name].draft = { get: () => panel.draft("passage"), set: (text) => panel.setDraft("passage", text) };
     }
@@ -236,6 +308,7 @@ export function renderReview(root, key) {
     if (!running && state.labelsFor !== stamp) {
       state.labelsFor = stamp;
       api.labels(key, name).then((labels) => { panel.labels = labels; panel.update(state.detail.changes, state.selected, state.macros); }, () => {});
+      api.anchors(key, name).then((anchors) => { pv.anchors = anchors; }, () => {});
     }
   }
 
@@ -373,5 +446,8 @@ export function renderReview(root, key) {
     document.removeEventListener("keydown", onKey);
     document.removeEventListener("keydown", noteTyping, true);
     window.removeEventListener("resize", onResize);
+    preview.leave();
+    preview.tip.remove();
+    endDrag();
   };
 }

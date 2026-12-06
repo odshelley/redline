@@ -54,6 +54,8 @@ redline apply KEY      # apply the approved changes from the command line
 redline stop           # stop the background server
 ```
 
+Resting the pointer on a reference to an equation, either a link in the PDF or an `\eqref` in a reply, shows that equation as typeset in the paper.
+
 In the app: `j` / `k` move between changes, `n` goes to the next undecided one, `a` approves, `r` rejects, `u` undoes, and `1` / `2` / `3` switch between Original, Changes and Proposed.
 
 ### The changes file

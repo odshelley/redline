@@ -57,6 +57,8 @@ export const api = {
   deleteNote: (key, tid, mid) => call("DELETE", `/api/reviews/${enc(key)}/threads/${enc(tid)}/messages/${enc(mid)}`),
   labels: (key, view) => call("GET", `/api/reviews/${enc(key)}/labels?view=${enc(view)}`),
   label: (key, view, label) => call("GET", `/api/reviews/${enc(key)}/labels/${enc(label)}?view=${enc(view)}`),
+  equation: (key, view, label) => call("GET", `/api/reviews/${enc(key)}/equations/${enc(label)}?view=${enc(view)}`),
+  anchors: (key, view) => call("GET", `/api/reviews/${enc(key)}/anchors?view=${enc(view)}`),
   seen: (key, tid) => call("POST", `/api/reviews/${enc(key)}/threads/${enc(tid)}/seen`),
   resolveThread: (key, tid, resolved) => call("POST", `/api/reviews/${enc(key)}/threads/${enc(tid)}/resolve`, { resolved }),
   pdfUrl: (key, view, stamp) => `/api/reviews/${enc(key)}/pdf/${view}?b=${enc(stamp)}`,

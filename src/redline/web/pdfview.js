@@ -33,6 +33,9 @@ export class PdfView {
     this.onRegionClick = () => {};
     this.onPassageClick = () => {};
     this.onComment = async () => false; // (passage, text, note) -> saved?
+    this.anchors = {};      // hyperref anchor -> label, to trace a link in the PDF to its label
+    this.onLinkHover = () => {}; // (label, rect on screen) while the pointer rests on a link
+    this.onLinkLeave = () => {};
     this.macros = {};
     this.draft = { get: () => "", set: () => {} };
     this._token = 0;
@@ -41,6 +44,11 @@ export class PdfView {
     this.el.addEventListener("mouseup", () => setTimeout(() => this._selectionEnded(), 0));
     this.el.addEventListener("keyup", (e) => { if (e.shiftKey) this._selectionEnded(); });
     this.el.addEventListener("click", (e) => this._pageClick(e));
+    // Links in the PDF are found from the pointer position, so nothing is laid over the text
+    // and selecting it works as before.
+    this.el.addEventListener("mousemove", (e) => this._pointerMoved(e));
+    this.el.addEventListener("mouseleave", () => this.onLinkLeave());
+    this.el.addEventListener("scroll", () => this.onLinkLeave(), { passive: true });
     // While a drag is under way the text layers are marked "selecting": their end-of-content
     // element then covers the white space, so the selection stops at the text and does not
     // run on to the end of the page.
@@ -166,6 +174,28 @@ export class PdfView {
       await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: p.text, viewport }).render();
       p.text.append(el("div", { class: "endOfContent" }));
     } catch (_) { /* the page still shows; its text just cannot be selected */ }
+    // The page's internal links, in PDF points from the top-left corner.
+    try {
+      const height = this.sizes[p.n - 1][1];
+      const annotations = await page.getAnnotations({ intent: "display" });
+      p.links = annotations
+        .filter((a) => a.subtype === "Link" && typeof a.dest === "string" && a.rect)
+        .map((a) => ({ x: a.rect[0], y: height - a.rect[3], w: a.rect[2] - a.rect[0], h: a.rect[3] - a.rect[1], dest: a.dest }));
+    } catch (_) { p.links = []; }
+  }
+
+  _pointerMoved(e) {
+    if (e.buttons) { this.onLinkLeave(); return; } // a selection is being dragged
+    const node = e.target.closest && e.target.closest(".page");
+    const p = node ? this.pages[Number(node.dataset.page) - 1] : null;
+    if (!p || p.el !== node || !p.links || !p.links.length) { this.onLinkLeave(); return; }
+    const r = node.getBoundingClientRect();
+    const x = (e.clientX - r.left) / this.scale, y = (e.clientY - r.top) / this.scale;
+    const link = p.links.find((l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h);
+    const label = link && this.anchors[link.dest];
+    if (!label) { this.onLinkLeave(); return; }
+    const s = this.scale;
+    this.onLinkHover(label, { left: r.left + link.x * s, top: r.top + link.y * s, width: link.w * s, height: link.h * s, bottom: r.top + (link.y + link.h) * s });
   }
 
   // Pages far from the viewport give their memory back.

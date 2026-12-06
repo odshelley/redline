@@ -53,6 +53,8 @@ def test_select_comment_reply_and_find_it_again(page, server, tmp_path):
     expect(entry).to_be_visible()
     expect(entry).to_contain_text("recalls the driver")
     expect(entry.locator(".msg[data-author=user]")).to_contain_text("Why do the densities exist?")
+    # With no resolved conversations there is no toggle, and nothing stray in its place.
+    expect(page.locator(".panel .items")).not_to_contain_text("null")
     expect(page.locator(".pdfview.active .passage[data-thread-id=p1]").first).to_be_visible()
     expect(page.locator("[data-testid=claude]")).to_contain_text("1 waiting")
     anchor = json.loads((store.folder / "threads.json").read_text())[0]["anchor"]["passage"]
